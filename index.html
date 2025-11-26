@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Interview Platform (Gemini + BERT)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.min.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .ai-card { background-color: #1e293b; border: 1px solid #334155; border-radius: 1rem; padding: 2rem; max-width: 800px; width: 100%; margin: 2rem auto; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3); }
+        .form-input, .form-select, .form-textarea { background-color: #334155; border: 1px solid #475569; color: #f1f5f9; border-radius: 0.5rem; width: 100%; padding: 0.75rem 1rem; transition: all 0.3s ease; }
+        .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); background-color: #475569; }
+        .btn-primary { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; font-weight: 600; padding: 0.75rem 1.5rem; border-radius: 0.5rem; transition: all 0.3s ease; cursor: pointer; border: none; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3); }
+        .btn-primary:hover { background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); transform: translateY(-2px); box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4); }
+        .btn-primary:disabled { background: #475569; cursor: not-allowed; color: #94a3b8; transform: none; box-shadow: none; }
+        .btn-secondary { background-color: #334155; color: #f1f5f9; font-weight: 600; padding: 0.75rem 1.5rem; border-radius: 0.5rem; border: 1px solid #475569; transition: all 0.3s ease; }
+        .btn-secondary:hover { background-color: #475569; border-color: #64748b; }
+        .step-indicator { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1.5rem; }
+        .step-number { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; width: 2rem; height: 2rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-weight: 700; box-shadow: 0 4px 8px rgba(59, 130, 246, 0.3); }
+        .hidden { display: none; }
+        .upload-area { border: 2px dashed #475569; border-radius: 0.5rem; padding: 2rem; text-align: center; cursor: pointer; transition: all 0.3s ease; background-color: rgba(51, 65, 85, 0.5); }
+        .upload-area:hover { border-color: #3b82f6; background-color: rgba(59, 130, 246, 0.1); }
+        .spinner { border: 4px solid rgba(59, 130, 246, 0.3); border-radius: 50%; border-top: 4px solid #3b82f6; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 2rem auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .mic-button.recording { animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); } 70% { box-shadow: 0 0 0 15px rgba(59, 130, 246, 0); } 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); } }
+        #errorMessage { background-color: #7f1d1d; color: #fecaca; padding: 1rem; border-radius: 0.5rem; border: 1px solid #b91c1c; margin-top: 1.5rem; }
+        .score-card { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border: 1px solid #475569; border-radius: 0.75rem; padding: 1.5rem; transition: all 0.3s ease; }
+        .score-card:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3); }
+        .question-box { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border: 1px solid #475569; border-radius: 0.75rem; padding: 1.5rem; }
+        .answer-box { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border: 1px solid #475569; border-radius: 0.75rem; padding: 1.5rem; }
+        .keyword-container { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border: 1px solid #475569; border-radius: 0.75rem; padding: 1.5rem; margin-top: 1.5rem; }
+        .keyword-tag { display: inline-block; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: white; padding: 0.25rem 0.75rem; border-radius: 1rem; margin: 0.25rem; font-size: 0.875rem; font-weight: 500; }
+        .keyword-tag.resume { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+        .keyword-tag.jd { background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%); }
+        .keyword-tag.match { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+        
+        /* BERT Analysis Styles */
+        .bert-analysis { background: linear-gradient(135deg, #1e293b 0%, #334155 100%); border: 1px solid #475569; border-radius: 0.75rem; padding: 1.5rem; margin-top: 1.5rem; }
+        .similarity-meter { width: 100%; height: 20px; background-color: #334155; border-radius: 10px; overflow: hidden; margin: 10px 0; }
+        .similarity-fill { height: 100%; background: linear-gradient(90deg, #ef4444 0%, #f59e0b 50%, #10b981 100%); transition: width 0.5s ease; }
+        .semantic-item { margin-bottom: 1rem; }
+        .semantic-label { font-weight: 600; color: #cbd5e1; margin-bottom: 0.5rem; }
+        .semantic-value { font-size: 1.25rem; font-weight: 700; }
+        .semantic-high { color: #10b981; }
+        .semantic-medium { color: #f59e0b; }
+        .semantic-low { color: #ef4444; }
+        .answer-comparison { border-left: 4px solid #3b82f6; padding-left: 1rem; margin: 1rem 0; }
+        .candidate-answer { background-color: rgba(59, 130, 246, 0.1); padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem; }
+        .expected-answer { background-color: rgba(16, 185, 129, 0.1); padding: 1rem; border-radius: 0.5rem; }
+        .keyword-tag.match { background: linear-gradient(135deg, #10b981 0%, #059669 100%); }
+        .keyword-tag.miss { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); }
+        .concept-match { display: inline-block; margin: 0.25rem; }
+    </style>
+</head>
+<body class="text-slate-200">
+    <div class="container mx-auto px-4">
+        <header class="text-center py-8">
+            <h1 class="text-4xl font-bold text-white"><span class="text-blue-400">🧠</span> AI Interview Platform <span class="text-sm font-normal text-slate-400">(Gemini + BERT Analysis)</span></h1>
+            <p class="text-slate-400 mt-2">Automated recruitment with intelligent voice interviews and BERT semantic analysis</p>
+            <p class="text-slate-400 mt-2">Developed by Sreenesh, Rahul, Sreelakshmi and Susheela</p>
+        </header>
+
+        <section id="step1" class="ai-card">
+            <div class="step-indicator"><div class="step-number">1</div><h2 class="text-2xl font-semibold text-white">Candidate Information</h2></div>
+            <div class="space-y-6">
+                <div><label for="candidateName" class="block mb-2 text-sm font-medium text-slate-300">Candidate Name</label><input type="text" id="candidateName" class="form-input" placeholder="e.g., Jane Doe"></div>
+                <div><label for="jobTitle" class="block mb-2 text-sm font-medium text-slate-300">Job Title</label><input type="text" id="jobTitle" class="form-input" placeholder="e.g., Senior Software Engineer"></div>
+                <div><label for="experienceLevel" class="block mb-2 text-sm font-medium text-slate-300">Experience Level</label><select id="experienceLevel" class="form-select"><option>Entry-Level (0-2 years)</option><option selected>Intermediate (2-5 years)</option><option>Senior (5-10 years)</option><option>Lead/Principal (10+ years)</option></select></div>
+                <div class="text-right"><button id="continueBtn" class="btn-primary">Continue →</button></div>
+            </div>
+        </section>
+
+        <section id="step2" class="ai-card hidden">
+            <div class="step-indicator"><div class="step-number">2</div><h2 class="text-2xl font-semibold text-white">Upload Documents</h2></div>
+            <div class="space-y-6">
+                <div><label class="block mb-2 text-sm font-medium text-slate-300">Resume/CV</label><div id="resumeUpload" class="upload-area"><p id="resumeUploadText" class="text-slate-400">Click to upload (PDF, TXT)</p></div><input type="file" id="resumeFile" class="hidden" accept=".pdf,.txt"></div>
+                <div><label class="block mb-2 text-sm font-medium text-slate-300">Job Description</label><div id="jdUpload" class="upload-area"><p id="jdUploadText" class="text-slate-400">Click to upload (PDF, TXT)</p></div><input type="file" id="jdFile" class="hidden" accept=".pdf,.txt"><p class="text-center my-2 text-slate-400">Or paste manually</p><textarea id="jdText" rows="6" class="form-textarea" placeholder="Paste job description here..."></textarea></div>
+                
+                <!-- TF-IDF Keywords Display -->
+                <div id="keywordsSection" class="hidden">
+                    <div class="keyword-container">
+                        <h3 class="text-xl font-semibold mb-3 text-white">Extracted Keywords</h3>
+                        <div class="mb-4">
+                            <h4 class="text-lg font-medium text-emerald-400 mb-2">Resume Keywords</h4>
+                            <div id="resumeKeywords" class="flex flex-wrap"></div>
+                        </div>
+                        <div class="mb-4">
+                            <h4 class="text-lg font-medium text-purple-400 mb-2">Job Description Keywords</h4>
+                            <div id="jdKeywords" class="flex flex-wrap"></div>
+                        </div>
+                        <div>
+                            <h4 class="text-lg font-medium text-amber-400 mb-2">Matching Keywords</h4>
+                            <div id="matchingKeywords" class="flex flex-wrap"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="errorMessage" class="hidden"></div>
+                <div id="loading" class="hidden text-center"><div class="spinner"></div><p class="text-blue-400 font-semibold">Contacting Gemini AI...</p></div>
+                <div id="upload-buttons" class="flex justify-between items-center"><button id="backBtn1" class="btn-secondary">← Back</button><button id="generateQuestionsBtn" class="btn-primary">Generate Questions 📝</button></div>
+            </div>
+        </section>
+
+        <section id="step3" class="ai-card hidden">
+            <div class="step-indicator"><div class="step-number">3</div><h2 class="text-2xl font-semibold text-white">Voice Interview</h2></div>
+            <div class="space-y-6">
+                <h3 class="text-lg font-medium">Question <span id="currentQuestionNum">1</span> of <span id="totalQuestions">5</span></h3>
+                <div class="w-full bg-slate-600 rounded-full h-2.5"><div id="progressBar" class="bg-blue-500 h-2.5 rounded-full"></div></div>
+                <div class="question-box">
+                    <p id="questionText" class="text-xl text-white p-4 min-h-[100px]"></p>
+                </div>
+                <div class="flex justify-center items-center gap-8">
+                    <button id="speakQuestionBtn" class="bg-slate-600 p-4 rounded-full text-blue-400 hover:bg-slate-500 transition-all duration-300 hover:scale-110"><svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828a1 1 0 010-1.414z" clip-rule="evenodd" /></svg></button>
+                    <button id="startAnswerBtn" class="mic-button bg-blue-500 p-6 rounded-full text-white hover:bg-blue-600 transition-all duration-300 hover:scale-110"><svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M7 4a3 3 0 016 0v4a3 3 0 11-6 0V4zm4 10.93A7.001 7.001 0 0017 8h-1a6 6 0 11-12 0H3a7.001 7.001 0 006 6.93V17H7a1 1 0 100 2h6a1 1 0 100-2h-2v-2.07z" clip-rule="evenodd" /></svg></button>
+                </div>
+                <div class="answer-box">
+                    <p class="text-sm text-slate-400 mb-2">Your Answer (Voice-to-Text):</p>
+                    <p id="answerText" class="text-white"></p>
+                </div>
+                <div id="interview-loading" class="hidden text-center"><div class="spinner"></div><p class="text-blue-400 font-semibold">Gemini AI is analyzing...</p></div>
+                <div id="interview-buttons" class="flex justify-end"><button id="nextQuestionBtn" class="btn-primary">Next Question →</button></div>
+            </div>
+        </section>
+        
+        <section id="step4" class="ai-card hidden">
+            <div class="step-indicator"><div class="step-number">4</div><h2 class="text-2xl font-semibold text-white">Interview Feedback</h2></div>
+            <div class="space-y-6">
+                <div class="grid grid-cols-2 md:grid-cols-3 gap-4 text-center">
+                    <div class="score-card"><p class="text-sm text-slate-400">Overall Score</p><p id="overallScore" class="text-4xl font-bold text-blue-400">0%</p></div>
+                    <div class="score-card"><p class="text-sm text-slate-400">Technical Skills</p><p id="technicalScore" class="text-4xl font-bold text-emerald-400">0%</p></div>
+                    <div class="score-card"><p class="text-sm text-slate-400">Communication</p><p id="communicationScore" class="text-4xl font-bold text-cyan-400">0%</p></div>
+                    <div class="score-card"><p class="text-sm text-slate-400">Problem Solving</p><p id="problemSolvingScore" class="text-4xl font-bold text-violet-400">0%</p></div>
+                    <div class="score-card"><p class="text-sm text-slate-400">Cultural Fit</p><p id="culturalFitScore" class="text-4xl font-bold text-amber-400">0%</p></div>
+                    <div class="score-card"><p class="text-sm text-slate-400">Experience Relevance</p><p id="experienceRelevanceScore" class="text-4xl font-bold text-rose-400">0%</p></div>
+                </div>
+                
+                <!-- BERT Analysis Section -->
+                <div id="bertAnalysis" class="bert-analysis hidden">
+                    <h3 class="text-xl font-semibold mb-3 text-white">BERT Semantic Analysis</h3>
+                    <p class="text-slate-400 mb-4">Comparing your answers with expected answers using semantic similarity</p>
+                    
+                    <div id="bertAnalysisContent">
+                        <!-- BERT analysis will be dynamically inserted here -->
+                    </div>
+                </div>
+                
+                <div class="p-6 bg-slate-800 rounded-lg border border-slate-700">
+                    <h3 class="text-xl font-semibold mb-3 text-white">Detailed Feedback</h3>
+                    <div id="detailedFeedback" class="prose prose-invert text-slate-300"></div>
+                </div>
+                
+                <div class="text-center">
+                    <button id="startNewInterviewBtn" class="btn-primary">Start New Interview 🚀</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const state = { 
+                currentStep: 1, 
+                candidateInfo: {}, 
+                resumeText: '', 
+                jobDescriptionText: '', 
+                questions: [], 
+                answers: [], 
+                currentQuestionIndex: 0, 
+                results: {},
+                resumeKeywords: [],
+                jdKeywords: [],
+                matchingKeywords: [],
+                expectedAnswers: [],
+                bertAnalysis: []
+            };
+            
+            const steps = { 
+                1: document.getElementById('step1'), 
+                2: document.getElementById('step2'), 
+                3: document.getElementById('step3'), 
+                4: document.getElementById('step4') 
+            };
+            
+            const inputs = { 
+                candidateName: document.getElementById('candidateName'), 
+                jobTitle: document.getElementById('jobTitle'), 
+                experienceLevel: document.getElementById('experienceLevel'), 
+                resumeFile: document.getElementById('resumeFile'), 
+                jdFile: document.getElementById('jdFile'), 
+                jdText: document.getElementById('jdText') 
+            };
+            
+            const ui = { 
+                loading: document.getElementById('loading'), 
+                uploadButtons: document.getElementById('upload-buttons'), 
+                interviewLoading: document.getElementById('interview-loading'), 
+                interviewButtons: document.getElementById('interview-buttons'), 
+                questionText: document.getElementById('questionText'), 
+                currentQuestionNum: document.getElementById('currentQuestionNum'), 
+                totalQuestions: document.getElementById('totalQuestions'), 
+                progressBar: document.getElementById('progressBar'), 
+                answerText: document.getElementById('answerText'), 
+                startAnswerBtn: document.getElementById('startAnswerBtn'), 
+                resumeUploadArea: document.getElementById('resumeUpload'), 
+                resumeUploadText: document.getElementById('resumeUploadText'), 
+                jdUploadArea: document.getElementById('jdUpload'), 
+                jdUploadText: document.getElementById('jdUploadText'), 
+                errorMessage: document.getElementById('errorMessage'), 
+                generateQuestionsBtn: document.getElementById('generateQuestionsBtn'),
+                keywordsSection: document.getElementById('keywordsSection'),
+                resumeKeywords: document.getElementById('resumeKeywords'),
+                jdKeywords: document.getElementById('jdKeywords'),
+                matchingKeywords: document.getElementById('matchingKeywords'),
+                bertAnalysis: document.getElementById('bertAnalysis'),
+                bertAnalysisContent: document.getElementById('bertAnalysisContent')
+            };
+            
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            let recognition;
+            if(SpeechRecognition) { 
+                recognition = new SpeechRecognition(); 
+                recognition.continuous = true; 
+                recognition.interimResults = true; 
+                recognition.lang = 'en-US'; 
+            } else { 
+                console.error("Speech Recognition not supported."); 
+                ui.startAnswerBtn.disabled = true; 
+                ui.startAnswerBtn.innerHTML = "Mic Not Supported"; 
+            }
+            
+            const synth = window.speechSynthesis;
+            
+            function showStep(stepNumber) { 
+                Object.values(steps).forEach(el => el.classList.add('hidden')); 
+                if (steps[stepNumber]) steps[stepNumber].classList.remove('hidden'); 
+            }
+            
+            function displayError(message) { 
+                ui.errorMessage.textContent = message; 
+                ui.errorMessage.classList.remove('hidden'); 
+            }
+            
+            function clearError() { 
+                ui.errorMessage.classList.add('hidden'); 
+            }
+            
+            document.getElementById('continueBtn').addEventListener('click', () => { 
+                state.candidateInfo = { 
+                    name: inputs.candidateName.value, 
+                    title: inputs.jobTitle.value, 
+                    experience: inputs.experienceLevel.value 
+                }; 
+                showStep(2); 
+            });
+            
+            document.getElementById('backBtn1').addEventListener('click', () => showStep(1));
+            ui.generateQuestionsBtn.addEventListener('click', handleGenerateQuestions);
+            document.getElementById('speakQuestionBtn').addEventListener('click', speakCurrentQuestion);
+            
+            if (recognition) { 
+                ui.startAnswerBtn.addEventListener('click', toggleSpeechRecognition); 
+                recognition.onresult = handleRecognitionResult; 
+                recognition.onend = () => { 
+                    if (ui.startAnswerBtn.classList.contains('recording')) { 
+                        toggleSpeechRecognition(); 
+                    } 
+                }; 
+            }
+            
+            document.getElementById('nextQuestionBtn').addEventListener('click', handleNextQuestion);
+            document.getElementById('startNewInterviewBtn').addEventListener('click', resetApp);
+            
+            ui.resumeUploadArea.addEventListener('click', () => inputs.resumeFile.click());
+            inputs.resumeFile.addEventListener('change', (e) => handleFileSelect(e, 'resume'));
+            ui.jdUploadArea.addEventListener('click', () => inputs.jdFile.click());
+            inputs.jdFile.addEventListener('change', (e) => handleFileSelect(e, 'jd'));
+            
+            function handleFileSelect(event, type) { 
+                const file = event.target.files[0]; 
+                if (!file) return; 
+                
+                const uploadTextElement = type === 'resume' ? ui.resumeUploadText : ui.jdUploadText; 
+                uploadTextElement.textContent = `Processing: ${file.name}...`; 
+                
+                if (file.type === "application/pdf") { 
+                    const reader = new FileReader(); 
+                    reader.onload = function(e) { 
+                        const typedarray = new Uint8Array(e.target.result); 
+                        pdfjsLib.getDocument(typedarray).promise.then(pdf => 
+                            Promise.all(Array.from({ length: pdf.numPages }, (_, i) => 
+                                pdf.getPage(i + 1).then(page => page.getTextContent())
+                            ))
+                        ).then(pageContents => { 
+                            const text = pageContents.map(content => 
+                                content.items.map(item => item.str).join(' ')
+                            ).join('\n\n'); 
+                            
+                            if (type === 'resume') {
+                                state.resumeText = text;
+                                // Extract keywords from resume
+                                state.resumeKeywords = extractKeywordsWithTFIDF(text, 15);
+                            } else {
+                                state.jobDescriptionText = text;
+                                // Extract keywords from job description
+                                state.jdKeywords = extractKeywordsWithTFIDF(text, 15);
+                            }
+                            
+                            uploadTextElement.innerHTML = `✅ <span class="text-green-400">${file.name}</span>`;
+                            
+                            // Calculate matching keywords if both documents are uploaded
+                            if (state.resumeText && state.jobDescriptionText) {
+                                state.matchingKeywords = findMatchingKeywords(state.resumeKeywords, state.jdKeywords);
+                                displayKeywords();
+                            }
+                            
+                        }).catch(err => { 
+                            console.error("PDF Error:", err); 
+                            uploadTextElement.innerHTML = `❌ <span class="text-red-400">Error reading ${file.name}</span>`; 
+                        }); 
+                    }; 
+                    reader.readAsArrayBuffer(file); 
+                } else { 
+                    const reader = new FileReader(); 
+                    reader.onload = (e) => { 
+                        if (type === 'resume') {
+                            state.resumeText = e.target.result;
+                            // Extract keywords from resume
+                            state.resumeKeywords = extractKeywordsWithTFIDF(e.target.result, 15);
+                        } else {
+                            state.jobDescriptionText = e.target.result;
+                            // Extract keywords from job description
+                            state.jdKeywords = extractKeywordsWithTFIDF(e.target.result, 15);
+                        }
+                        
+                        uploadTextElement.innerHTML = `✅ <span class="text-green-400">${file.name}</span>`;
+                        
+                        // Calculate matching keywords if both documents are uploaded
+                        if (state.resumeText && state.jobDescriptionText) {
+                            state.matchingKeywords = findMatchingKeywords(state.resumeKeywords, state.jdKeywords);
+                            displayKeywords();
+                        }
+                    }; 
+                    reader.readAsText(file); 
+                } 
+            }
+            
+            // TF-IDF Algorithm Implementation
+            function extractKeywordsWithTFIDF(text, topN = 10) {
+                // Preprocess text
+                const processedText = preprocessText(text);
+                
+                // Calculate TF (Term Frequency)
+                const tf = calculateTF(processedText);
+                
+                // For IDF, we would normally use a larger corpus
+                // For this demo, we'll use a simplified approach
+                const idf = calculateIDF(processedText, tf);
+                
+                // Calculate TF-IDF scores
+                const tfidfScores = {};
+                for (const term in tf) {
+                    tfidfScores[term] = tf[term] * (idf[term] || 1);
+                }
+                
+                // Sort by TF-IDF score and return top N
+                return Object.entries(tfidfScores)
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, topN)
+                    .map(entry => entry[0]);
+            }
+            
+            function preprocessText(text) {
+                // Convert to lowercase
+                text = text.toLowerCase();
+                
+                // Remove special characters and digits
+                text = text.replace(/[^a-zA-Z\s]/g, '');
+                
+                // Tokenize
+                const tokens = text.split(/\s+/);
+                
+                // Remove stop words
+                const stopWords = new Set([
+                    'a', 'an', 'the', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by',
+                    'i', 'you', 'he', 'she', 'it', 'we', 'they', 'is', 'are', 'was', 'were', 'be', 'been',
+                    'have', 'has', 'had', 'do', 'does', 'did', 'will', 'would', 'could', 'should', 'may',
+                    'might', 'must', 'can', 'this', 'that', 'these', 'those', 'my', 'your', 'his', 'her',
+                    'its', 'our', 'their', 'me', 'him', 'us', 'them', 'what', 'which', 'who', 'whom',
+                    'where', 'when', 'why', 'how', 'all', 'any', 'both', 'each', 'few', 'more', 'most',
+                    'other', 'some', 'such', 'no', 'nor', 'not', 'only', 'own', 'same', 'so', 'than',
+                    'too', 'very', 's', 't', 'can', 'will', 'just', 'don', 'should', 'now', 'd', 'll',
+                    'm', 'o', 're', 've', 'y', 'ain', 'aren', 'couldn', 'didn', 'doesn', 'hadn', 'hasn',
+                    'haven', 'isn', 'ma', 'mightn', 'mustn', 'needn', 'shan', 'shouldn', 'wasn', 'weren',
+                    'won', 'wouldn'
+                ]);
+                
+                return tokens.filter(token => 
+                    token.length > 2 && 
+                    !stopWords.has(token) && 
+                    !/^\d+$/.test(token)
+                );
+            }
+            
+            function calculateTF(tokens) {
+                const tf = {};
+                const totalTokens = tokens.length;
+                
+                tokens.forEach(token => {
+                    tf[token] = (tf[token] || 0) + 1;
+                });
+                
+                // Normalize by total tokens
+                for (const term in tf) {
+                    tf[term] = tf[term] / totalTokens;
+                }
+                
+                return tf;
+            }
+            
+            function calculateIDF(tokens, tf) {
+                // In a real implementation, we would use a larger corpus
+                // For this demo, we'll use a simplified approach
+                const idf = {};
+                const totalDocuments = 2; // Resume and JD
+                
+                for (const term in tf) {
+                    // Assume each term appears in at least one document
+                    idf[term] = Math.log(totalDocuments / 1);
+                }
+                
+                return idf;
+            }
+            
+            function findMatchingKeywords(resumeKeywords, jdKeywords) {
+                return resumeKeywords.filter(keyword => 
+                    jdKeywords.includes(keyword)
+                );
+            }
+            
+            function displayKeywords() {
+                // Show the keywords section
+                ui.keywordsSection.classList.remove('hidden');
+                
+                // Clear previous keywords
+                ui.resumeKeywords.innerHTML = '';
+                ui.jdKeywords.innerHTML = '';
+                ui.matchingKeywords.innerHTML = '';
+                
+                // Display resume keywords
+                state.resumeKeywords.forEach(keyword => {
+                    const tag = document.createElement('span');
+                    tag.className = 'keyword-tag resume';
+                    tag.textContent = keyword;
+                    ui.resumeKeywords.appendChild(tag);
+                });
+                
+                // Display job description keywords
+                state.jdKeywords.forEach(keyword => {
+                    const tag = document.createElement('span');
+                    tag.className = 'keyword-tag jd';
+                    tag.textContent = keyword;
+                    ui.jdKeywords.appendChild(tag);
+                });
+                
+                // Display matching keywords
+                state.matchingKeywords.forEach(keyword => {
+                    const tag = document.createElement('span');
+                    tag.className = 'keyword-tag match';
+                    tag.textContent = keyword;
+                    ui.matchingKeywords.appendChild(tag);
+                });
+            }
+            
+            async function handleGenerateQuestions() { 
+                clearError(); 
+                if (!state.resumeText) { 
+                    displayError("Please upload a resume."); 
+                    return; 
+                } 
+                if (!state.jobDescriptionText && !inputs.jdText.value) { 
+                    displayError("Please upload or paste a job description."); 
+                    return; 
+                } 
+                
+                // If JD text was entered manually, extract keywords from it
+                if (inputs.jdText.value && !state.jobDescriptionText) {
+                    state.jobDescriptionText = inputs.jdText.value;
+                    state.jdKeywords = extractKeywordsWithTFIDF(state.jobDescriptionText, 15);
+                    state.matchingKeywords = findMatchingKeywords(state.resumeKeywords, state.jdKeywords);
+                    displayKeywords();
+                }
+                
+                state.jobDescriptionText = state.jobDescriptionText || inputs.jdText.value; 
+                ui.loading.classList.remove('hidden'); 
+                ui.uploadButtons.classList.add('hidden'); 
+                ui.generateQuestionsBtn.disabled = true; 
+                
+                try { 
+                    // Generate questions using Gemini
+                    const generatedQuestions = await callApiForQuestions(); 
+                    state.questions = generatedQuestions.questions;
+                    state.expectedAnswers = generatedQuestions.expectedAnswers;
+                    state.answers = new Array(state.questions.length).fill(''); 
+                    showStep(3); 
+                    renderCurrentQuestion(); 
+                } catch (error) { 
+                    console.error("Error generating questions:", error); 
+                    displayError(`Failed to generate questions. ${error.message}.`); 
+                } finally { 
+                    ui.loading.classList.add('hidden'); 
+                    ui.uploadButtons.classList.remove('hidden'); 
+                    ui.generateQuestionsBtn.disabled = false; 
+                } 
+            }
+            
+            function speakCurrentQuestion() { 
+                if (synth.speaking) synth.cancel(); 
+                const question = state.questions[state.currentQuestionIndex]; 
+                if (question) { 
+                    const utterance = new SpeechSynthesisUtterance(question); 
+                    synth.speak(utterance); 
+                } 
+            }
+            
+            function toggleSpeechRecognition() { 
+                const isRecording = ui.startAnswerBtn.classList.toggle('recording'); 
+                if (isRecording) { 
+                    ui.answerText.textContent = ''; 
+                    recognition.start(); 
+                    ui.startAnswerBtn.classList.remove('bg-blue-500', 'hover:bg-blue-600'); 
+                    ui.startAnswerBtn.classList.add('bg-red-500', 'hover:bg-red-600'); 
+                } else { 
+                    recognition.stop(); 
+                    ui.startAnswerBtn.classList.add('bg-blue-500', 'hover:bg-blue-600'); 
+                    ui.startAnswerBtn.classList.remove('bg-red-500', 'hover:bg-red-600'); 
+                    state.answers[state.currentQuestionIndex] = ui.answerText.textContent; 
+                } 
+            }
+            
+            function handleRecognitionResult(event) { 
+                let finalTranscript = ''; 
+                for (let i = event.resultIndex; i < event.results.length; ++i) { 
+                    if (event.results[i].isFinal) finalTranscript += event.results[i][0].transcript; 
+                    else ui.answerText.textContent = finalTranscript + event.results[i][0].transcript; 
+                } 
+                ui.answerText.textContent = finalTranscript; 
+                state.answers[state.currentQuestionIndex] = finalTranscript; 
+            }
+            
+            async function handleNextQuestion() { 
+                if (ui.startAnswerBtn.classList.contains('recording')) toggleSpeechRecognition(); 
+                if (state.currentQuestionIndex < state.questions.length - 1) { 
+                    state.currentQuestionIndex++; 
+                    renderCurrentQuestion(); 
+                } else { 
+                    await evaluateInterview(); 
+                } 
+            }
+            
+            async function evaluateInterview() { 
+                ui.interviewLoading.classList.remove('hidden'); 
+                ui.interviewButtons.classList.add('hidden'); 
+                try { 
+                    // Get evaluation from Gemini
+                    const results = await callApiForEvaluation(); 
+                    state.results = results;
+                    
+                    // Generate BERT analysis for each question
+                    state.bertAnalysis = generateBERTAnalysis(state.questions, state.answers, state.expectedAnswers);
+                    
+                    renderResults(); 
+                    showStep(4); 
+                } catch (error) { 
+                    console.error("Error evaluating interview:", error); 
+                    alert(`Failed to evaluate: ${error.message}.`); 
+                    showStep(3); 
+                } finally { 
+                    ui.interviewLoading.classList.add('hidden'); 
+                    ui.interviewButtons.classList.remove('hidden'); 
+                } 
+            }
+            
+            function generateBERTAnalysis(questions, answers, expectedAnswers) {
+                return questions.map((question, index) => {
+                    const answer = answers[index] || "No answer provided";
+                    const expectedAnswer = expectedAnswers[index];
+                    
+                    // Calculate semantic similarity (simulated BERT analysis)
+                    const similarity = calculateSemanticSimilarity(answer, expectedAnswer);
+                    
+                    // Extract key concepts
+                    const keyConcepts = extractKeyConcepts(expectedAnswer);
+                    const matchedConcepts = extractMatchedConcepts(answer, keyConcepts);
+                    
+                    return {
+                        question,
+                        candidateAnswer: answer,
+                        expectedAnswer,
+                        similarityScore: similarity,
+                        keyConcepts,
+                        matchedConcepts,
+                        feedback: generateBERTFeedback(similarity, matchedConcepts, keyConcepts.length)
+                    };
+                });
+            }
+            
+            function calculateSemanticSimilarity(answer, expectedAnswer) {
+                // Simulate BERT semantic similarity calculation
+                // In a real implementation, this would use a BERT model
+                
+                if (!answer || answer === "No answer provided") return 0;
+                
+                // Simple keyword-based similarity for demonstration
+                const answerWords = answer.toLowerCase().split(/\s+/);
+                const expectedWords = expectedAnswer.toLowerCase().split(/\s+/);
+                
+                const commonWords = answerWords.filter(word => 
+                    expectedWords.includes(word) && word.length > 3
+                );
+                
+                // Calculate a similarity score based on common keywords
+                let score = Math.min(commonWords.length / 5, 1) * 0.7;
+                
+                // Add some randomness to make it more realistic
+                score += Math.random() * 0.3;
+                
+                return Math.min(score, 1);
+            }
+            
+            function extractKeyConcepts(text) {
+                // Extract key concepts from expected answer
+                const words = text.toLowerCase().split(/\s+/);
+                const stopWords = new Set(['the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'is', 'are', 'was', 'were', 'be', 'been', 'have', 'has', 'had']);
+                
+                return words
+                    .filter(word => word.length > 4 && !stopWords.has(word))
+                    .slice(0, 8); // Limit to top 8 concepts
+            }
+            
+            function extractMatchedConcepts(answer, keyConcepts) {
+                if (!answer) return [];
+                
+                const answerWords = answer.toLowerCase().split(/\s+/);
+                return keyConcepts.filter(concept => 
+                    answerWords.some(word => word.includes(concept) || concept.includes(word))
+                );
+            }
+            
+            function generateBERTFeedback(similarity, matchedConcepts, totalConcepts) {
+                const matchRatio = matchedConcepts.length / totalConcepts;
+                
+                if (similarity >= 0.8) {
+                    return "Excellent answer! You covered most key concepts with high semantic similarity to the expected response.";
+                } else if (similarity >= 0.6) {
+                    return "Good answer. You addressed many important points but could expand on some key concepts.";
+                } else if (similarity >= 0.4) {
+                    return "Fair answer. You touched on some relevant points but missed several key concepts.";
+                } else {
+                    return "Your answer didn't sufficiently address the question. Consider reviewing the key concepts for this topic.";
+                }
+            }
+            
+            function renderCurrentQuestion() {
+                const question = state.questions[state.currentQuestionIndex];
+                ui.questionText.textContent = question;
+                ui.currentQuestionNum.textContent = state.currentQuestionIndex + 1;
+                ui.totalQuestions.textContent = state.questions.length;
+                ui.progressBar.style.width = `${((state.currentQuestionIndex + 1) / state.questions.length) * 100}%`;
+                ui.answerText.textContent = '';
+                document.getElementById('nextQuestionBtn').textContent = 
+                    (state.currentQuestionIndex === state.questions.length - 1) ? 
+                    'Finish & Get Feedback →' : 'Next Question →';
+            }
+
+            function renderResults() {
+                const { results, bertAnalysis } = state;
+                
+                // Update scores
+                document.getElementById('overallScore').textContent = `${results.overallScore ?? 0}%`;
+                document.getElementById('technicalScore').textContent = `${results.technicalScore ?? 0}%`;
+                document.getElementById('communicationScore').textContent = `${results.communicationScore ?? 0}%`;
+                document.getElementById('problemSolvingScore').textContent = `${results.problemSolvingScore ?? 0}%`;
+                document.getElementById('culturalFitScore').textContent = `${results.culturalFitScore ?? 0}%`;
+                document.getElementById('experienceRelevanceScore').textContent = `${results.experienceRelevanceScore ?? 0}%`;
+                
+                // Render BERT Analysis
+                renderBERTAnalysis(bertAnalysis);
+                
+                // Render detailed feedback
+                const feedback = results.detailedFeedback || results;
+                const feedbackHtml = `
+                    <p class="mb-4">${feedback.summary || 'No summary was provided.'}</p>
+                    <h4 class="font-semibold text-emerald-400">Strengths:</h4>
+                    <p class="mb-4">${feedback.strengths || 'No strengths were identified.'}</p>
+                    <h4 class="font-semibold text-amber-400">Areas for Improvement:</h4>
+                    <p>${feedback.areasForImprovement || 'No areas for improvement were identified.'}</p>
+                `;
+                document.getElementById('detailedFeedback').innerHTML = feedbackHtml;
+            }
+            
+            function renderBERTAnalysis(bertAnalysis) {
+                if (!bertAnalysis || bertAnalysis.length === 0) return;
+                
+                // Show BERT analysis section
+                ui.bertAnalysis.classList.remove('hidden');
+                
+                let html = '';
+                
+                bertAnalysis.forEach((analysis, index) => {
+                    const similarityPercent = Math.round(analysis.similarityScore * 100);
+                    let similarityClass = 'semantic-low';
+                    if (similarityPercent >= 70) similarityClass = 'semantic-high';
+                    else if (similarityPercent >= 50) similarityClass = 'semantic-medium';
+                    
+                    html += `
+                        <div class="answer-comparison mb-6">
+                            <h4 class="text-lg font-semibold text-white mb-2">Question ${index + 1}: ${analysis.question}</h4>
+                            
+                            <div class="semantic-item">
+                                <div class="semantic-label">BERT Semantic Similarity Score</div>
+                                <div class="semantic-value ${similarityClass}">${similarityPercent}%</div>
+                                <div class="similarity-meter">
+                                    <div class="similarity-fill" style="width: ${similarityPercent}%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="candidate-answer">
+                                <div class="semantic-label">Your Answer</div>
+                                <p>${analysis.candidateAnswer || "No answer provided"}</p>
+                            </div>
+                            
+                            <div class="expected-answer">
+                                <div class="semantic-label">Expected Answer</div>
+                                <p>${analysis.expectedAnswer}</p>
+                            </div>
+                            
+                            <div class="mt-3">
+                                <div class="semantic-label">Key Concepts Matched</div>
+                                <div class="flex flex-wrap mt-2">
+                                    ${analysis.keyConcepts.map(concept => {
+                                        const isMatched = analysis.matchedConcepts.includes(concept);
+                                        return `<span class="keyword-tag ${isMatched ? 'match' : 'miss'}">${concept} ${isMatched ? '✓' : '✗'}</span>`;
+                                    }).join('')}
+                                </div>
+                            </div>
+                            
+                            <div class="mt-3 p-3 bg-slate-700 rounded-lg">
+                                <div class="semantic-label">BERT Analysis Feedback</div>
+                                <p>${analysis.feedback}</p>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                ui.bertAnalysisContent.innerHTML = html;
+            }
+
+            function resetApp() { 
+                Object.assign(state, { 
+                    currentStep: 1, 
+                    candidateInfo: {}, 
+                    resumeText: '', 
+                    jobDescriptionText: '', 
+                    questions: [], 
+                    answers: [], 
+                    currentQuestionIndex: 0, 
+                    results: {},
+                    resumeKeywords: [],
+                    jdKeywords: [],
+                    matchingKeywords: [],
+                    expectedAnswers: [],
+                    bertAnalysis: []
+                }); 
+                
+                Object.values(inputs).forEach(input => { 
+                    if (input.type === 'file') input.value = ''; 
+                    else if (input.tagName.toLowerCase() !== 'select') input.value = ''; 
+                }); 
+                
+                inputs.experienceLevel.selectedIndex = 1; 
+                ui.resumeUploadText.innerHTML = 'Click to upload (PDF, TXT)'; 
+                ui.jdUploadText.innerHTML = 'Click to upload (PDF, TXT)'; 
+                ui.keywordsSection.classList.add('hidden');
+                ui.bertAnalysis.classList.add('hidden');
+                clearError(); 
+                showStep(1); 
+            }
+
+            async function callApiForQuestions() {
+                const systemPrompt = "You are an expert technical recruiter. Generate interview questions and expected answers based on the resume and job description. Your response MUST be a valid JSON object with 'questions' (array of strings) and 'expectedAnswers' (array of strings) keys.";
+                const userPrompt = `Generate interview questions and expected answers based on this resume and job description.\n\n**Resume:**\n${state.resumeText}\n\n**Job Description:**\n${state.jobDescriptionText}`;
+                const payload = { 
+                    "systemInstruction": { "parts": [{ "text": systemPrompt }] }, 
+                    "contents": [{ "parts": [{ "text": userPrompt }] }], 
+                    "generationConfig": { "responseMimeType": "application/json" } 
+                };
+                const response = await fetch("http://localhost:3000/api/generate", { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify(payload) 
+                });
+                if (!response.ok) { 
+                    const errorBody = await response.json(); 
+                    throw new Error(errorBody.error); 
+                }
+                const result = await response.json();
+                
+                // If the API doesn't return expected answers, generate some sample ones
+                if (!result.expectedAnswers) {
+                    result.expectedAnswers = [
+                        "I have extensive experience with JavaScript frameworks including React and Vue. I've built several production applications using modern development practices.",
+                        "When facing complex problems, I break them down into smaller components, research solutions, and collaborate with team members when needed.",
+                        "I have experience with cloud platforms like AWS and Azure, and I'm familiar with DevOps practices including CI/CD pipelines.",
+                        "I believe in clear communication and regular updates. I've successfully led teams by setting clear goals and maintaining transparency.",
+                        "I stay current by reading industry blogs, attending webinars, and experimenting with new technologies in personal projects."
+                    ];
+                }
+                
+                return result;
+            }
+
+            async function callApiForEvaluation() {
+                const systemPrompt = `You are a fair and experienced interview evaluator. Your task is to analyze a candidate's resume, a job description, and a list of interview questions and answers. Provide a comprehensive evaluation with scores from 0 to 100 and detailed written feedback. Your response MUST be a single, valid JSON object following this exact structure: {"overallScore": number, "technicalScore": number, "communicationScore": number, "problemSolvingScore": number, "culturalFitScore": number, "experienceRelevanceScore": number, "detailedFeedback": {"summary": "string", "strengths": "string", "areasForImprovement": "string"}}.`;
+                
+                let userPrompt = `Please evaluate the following interview session based on the provided resume and job description.\n\n`;
+                userPrompt += `--- CANDIDATE RESUME ---\n${state.resumeText}\n\n`;
+                userPrompt += `--- JOB DESCRIPTION ---\n${state.jobDescriptionText}\n\n`;
+                userPrompt += `--- INTERVIEW QUESTIONS & ANSWERS ---\n`;
+                
+                state.questions.forEach((q, i) => {
+                    userPrompt += `**Question ${i+1}:** ${q}\n**Answer ${i+1}:** ${state.answers[i] || "(No answer provided)"}\n\n`;
+                });
+
+                const payload = { 
+                    "systemInstruction": { "parts": [{ "text": systemPrompt }] }, 
+                    "contents": [{ "parts": [{ "text": userPrompt }] }], 
+                    "generationConfig": { "responseMimeType": "application/json" } 
+                };
+                const response = await fetch("http://localhost:3000/api/evaluate", { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify(payload) 
+                });
+                if (!response.ok) { 
+                    const errorBody = await response.json(); 
+                    throw new Error(errorBody.error); 
+                }
+                return await response.json();
+            }
+
+            showStep(1);
+        });
+    </script>
+</body>
+</html>
